@@ -16,7 +16,12 @@ Dedicated Sailfish OS launcher for **Apple Music** (`music.apple.com`) built for
 
 ## Known Limitations
 
-- **Background suspension**: When minimized or after the screen turns off, Sailfish OS may suspend the `sailfish-captiveportal -sparse` browser process, causing music playback to stop after a short while.
+- **Background suspension in `v0.2.0` (`sailfish-captiveportal -sparse`)**: Closing the Callback 8020 flip or locking the screen cuts off audio playback after **5 seconds**. Root-cause inspection of `/usr/share/sailfish-captiveportal/shared/ResourceController.qml` and `WebView.qml` confirmed an upstream bug in `sailfish-captiveportal`:
+  1. `screenBlanked` triggers `delayedSuspend` (`interval: 5000`) → `webPage.suspendView()` whenever `!audioActive`.
+  2. `ResourceController.qml` checks `message === "media-decoder-info"` in `onRecvObserve`, but never calls `WebEngine.addObserver("media-decoder-info")` in `Component.onCompleted`.
+  3. `ResourceController.qml` declares `property bool mediaPlaybackActive`, but nothing in `/usr/share/sailfish-captiveportal/` ever binds or sets it to `true`.
+  4. `backgroundMediaEnabled` is never enabled anywhere in `/usr/share/sailfish-captiveportal/`.
+  As a result, `audioActive` remains `false` for HTML5/MSE/EME audio streams (such as Apple Music), so `delayedSuspend` always suspends Gecko 5 seconds after screen blanking — even with Gecko `user.js` background-throttling preferences applied.
 - **DRM (Widevine EME)**: Full-track playback on `music.apple.com` depends on Widevine EME support in the device's Gecko build; without a Widevine CDM, login, library browsing, and 30-second previews remain available.
 
 ## Installation (Commodore Callback 8020 / Sailfish OS 5)
