@@ -14,6 +14,11 @@ Dedicated Sailfish OS launcher for **Apple Music** (`music.apple.com`) built for
   ISOLATE_PROFILE="0"      # set to "1" to isolate cookies/storage into ~/.local/share/harbour-applemusic/profile-data
   ```
 
+## Known Limitations
+
+- **Background suspension**: When minimized or after the screen turns off, Sailfish OS may suspend the `sailfish-captiveportal -sparse` browser process, causing music playback to stop after a short while.
+- **DRM (Widevine EME)**: Full-track playback on `music.apple.com` depends on Widevine EME support in the device's Gecko build; without a Widevine CDM, login, library browsing, and 30-second previews remain available.
+
 ## Installation (Commodore Callback 8020 / Sailfish OS 5)
 
 1. Transfer `dist/harbour-applemusic-0.2.0-1.noarch.rpm` to the device.
