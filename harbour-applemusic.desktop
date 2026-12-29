@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=generic
+Icon=harbour-applemusic
+Exec=/usr/bin/harbour-applemusic
+Name=Apple Music
+Comment=Apple Music web player for Sailfish OS with persistent session
+
+[X-Sailjail]
+Sandboxing=Disabled
