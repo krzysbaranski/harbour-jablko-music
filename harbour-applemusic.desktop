@@ -1,10 +1,12 @@
 [Desktop Entry]
 Type=Application
-X-Nemo-Application-Type=generic
+X-Nemo-Application-Type=silica-qt5
 Icon=harbour-applemusic
 Exec=/usr/bin/harbour-applemusic
 Name=Apple Music
-Comment=Apple Music web player for Sailfish OS with persistent session
+Comment=Native Apple Music player for Sailfish OS 5 with background playback
 
 [X-Sailjail]
-Sandboxing=Disabled
+Permissions=Internet;WebView;Audio
+OrganizationName=harbour-applemusic
+ApplicationName=harbour-applemusic

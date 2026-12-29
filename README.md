@@ -1,46 +1,38 @@
 # Apple Music (`harbour-applemusic`) — Sailfish OS 5 / Commodore Callback 8020
 
-Dedicated Sailfish OS launcher for **Apple Music** (`music.apple.com`) built for **Sailfish OS 5 / Commodore Callback 8020**, using the device's native Gecko 153 renderer (`sailfish-captiveportal -sparse`) with persistent Apple ID session cookies and custom multi-resolution launcher icons.
+Native **C++ + QML/Silica** Sailfish OS 5 (`aarch64`) Apple Music client built for **Commodore Callback 8020** (480×640 clamshell) and other Sailfish OS 5 Gecko 153 devices.
 
-## Features
+## Features (`v0.3.0` — Native `aarch64` C++ + QML)
 
-- **Native Gecko 153 rendering (zero EGL conflicts)**: Uses the Callback 8020 built-in C++ renderer `/usr/bin/sailfish-captiveportal -sparse` with full 480×640 display, touch, keypad, and audio support.
-- **Persistent Apple ID session**: Cookies, `localStorage`, and Apple Music auth tokens persist across restarts in `~/.local/share/org.sailfishos/browser-sparse/.mozilla/cookies.sqlite` (or in an isolated per-app profile if enabled).
-- **Optional user configuration** in `~/.local/share/harbour-applemusic/config.env`:
-  ```sh
-  STOREFRONT="pl"          # e.g. pl, us, gb, de
-  START_PATH="home"        # e.g. home, library/recently-added, library/all-playlists, search
-  CUSTOM_URL=""            # optional full URL override
-  ISOLATE_PROFILE="0"      # set to "1" to isolate cookies/storage into ~/.local/share/harbour-applemusic/profile-data
-  ```
+- **Dedicated native `QWindow` host (`src/nativewindowhost.cpp`)**: Creates a separate OpenGL ES `QWindow` for `QmlMozNativeView` (`BACKGROUND_VISIBLE=false`, `HAS_CHILD_WINDOWS=true`, Wayland first-frame EGL bootstrap) with a transparent Silica `QQuickView` transient overlay — eliminating `EGL_BAD_ACCESS (0x3002)` while keeping full custom QML UI.
+- **Background playback with flip closed**:
+  - Holds `Nemo.Policy` `Permissions` (`applicationClass: "player"`, `Resource.AudioPlayback`, `autoRelease: false`),
+  - Sets `backgroundMediaEnabled: true` on `QmlMozNativeView`, registers `WebEngine.addObserver("media-decoder-info")`, and **never** calls `suspendView()` when the flip closes,
+  - Automatically writes Gecko background-playback preferences into `<profile>/.mozilla/user.js` before engine startup.
+- **Persistent Sailjail Apple ID session**: Isolated Sailjail profile (`OrganizationName=harbour-applemusic`, `ApplicationName=harbour-applemusic`, `Permissions=Internet;WebView;Audio`) saving `cookies.sqlite`, `localStorage`, and `IndexedDB` under `~/.local/share/harbour-applemusic/harbour-applemusic/.mozilla/`, with clean `WebEngine.stopEmbedding()` on exit.
+- **Custom Silica UI & Live Cover**: Compact bottom navigation/playback bar (`<`, `Start`, `Bibl.`, `Szukaj`, `Play/Pause`, `Menu`), Now Playing mini-strip via Gecko `framescript.js`, Settings page (region, User-Agent, background play, logout/clear session), and Sailfish Cover Play/Pause + Next actions.
 
 ## Known Limitations
 
-- **Background suspension in `v0.2.0` (`sailfish-captiveportal -sparse`)**: Closing the Callback 8020 flip or locking the screen cuts off audio playback after **5 seconds**. Root-cause inspection of `/usr/share/sailfish-captiveportal/shared/ResourceController.qml` and `WebView.qml` confirmed an upstream bug in `sailfish-captiveportal`:
-  1. `screenBlanked` triggers `delayedSuspend` (`interval: 5000`) → `webPage.suspendView()` whenever `!audioActive`.
-  2. `ResourceController.qml` checks `message === "media-decoder-info"` in `onRecvObserve`, but never calls `WebEngine.addObserver("media-decoder-info")` in `Component.onCompleted`.
-  3. `ResourceController.qml` declares `property bool mediaPlaybackActive`, but nothing in `/usr/share/sailfish-captiveportal/` ever binds or sets it to `true`.
-  4. `backgroundMediaEnabled` is never enabled anywhere in `/usr/share/sailfish-captiveportal/`.
-  As a result, `audioActive` remains `false` for HTML5/MSE/EME audio streams (such as Apple Music), so `delayedSuspend` always suspends Gecko 5 seconds after screen blanking — even with Gecko `user.js` background-throttling preferences applied.
-- **DRM (Widevine EME)**: Full-track playback on `music.apple.com` depends on Widevine EME support in the device's Gecko build; without a Widevine CDM, login, library browsing, and 30-second previews remain available.
+- **DRM (Widevine EME)**: Full-track playback on `music.apple.com` requires Widevine EME (`com.widevine.alpha`). Because Sailfish OS's `gecko-embedlite-qt5` does not bundle Google's proprietary `libwidevinecdm.so` for Linux `aarch64`, `music.apple.com` falls back to unencrypted 30-second / 90-second track previews unless a Widevine CDM is available to Gecko.
+- **Historical `v0.2.0` (`sailfish-captiveportal -sparse`) 5-second flip-close suspension**: Replaced in `v0.3.0` by our native C++ binary; see Section 9 of the Engineering Log below for the full root-cause analysis of `/usr/share/sailfish-captiveportal/shared/ResourceController.qml`.
 
-## Installation (Commodore Callback 8020 / Sailfish OS 5)
+## Installation (Commodore Callback 8020 / Sailfish OS 5 `aarch64`)
 
-1. Transfer `dist/harbour-applemusic-0.2.0-1.noarch.rpm` to the device.
+1. Download `harbour-applemusic-0.3.0-1.aarch64.rpm` from `dist/` or the GitHub Actions workflow artifact and transfer it to the phone.
 2. Install the package:
    ```bash
-   devel-su pkcon install-local harbour-applemusic-0.2.0-1.noarch.rpm
+   devel-su pkcon install-local harbour-applemusic-0.3.0-1.aarch64.rpm
    ```
-3. Launch **Apple Music** from the app grid (or via terminal: `harbour-applemusic`).
+3. Launch **Apple Music** from the app grid (or via terminal: `/usr/bin/harbour-applemusic`).
 
-## Building & Testing Locally
+## Building Locally (Docker / Sailfish SDK)
 
 ```bash
-python3 scripts/generate_icons.py
-python3 scripts/build_rpm.py
-python3 tests/test_launcher.py
-python3 tests/test_rpm.py
+python3 tests/check_es5.py
+./scripts/build_aarch64_docker.sh
 ```
+An identical automated `aarch64` build also runs in GitHub Actions (`.github/workflows/build-aarch64.yml`).
 
 ---
 
@@ -122,4 +114,14 @@ Below is the chronological record of every platform issue encountered on **Commo
 - **Final decision (`v0.2.0`)**:
   - Replaced the `sailfish-qml` prototype with a clean `/usr/bin/harbour-applemusic` launcher invoking `/usr/bin/sailfish-captiveportal -sparse` (supporting optional `STOREFRONT`, `START_PATH`, `CUSTOM_URL`, and `ISOLATE_PROFILE` via `config.env`).
   - Declared `Sandboxing=Disabled` in `harbour-applemusic.desktop` so Sailjail does not block `/usr/share/sailfish-captiveportal` or persistent profile access, while keeping the app icon, desktop entry, and RPM dependencies (`sailfish-browser-sparse`, `sailfish-browser-common`, `qtmozembed-qt5`) 100% aligned with preinstalled Callback 8020 packages.
-- **Future path for a custom Silica UI**: If a custom QML/Silica chrome and Sailfish Cover controls are desired in the future, compiling a small `aarch64` C++ launcher using the Sailfish OS SDK (`sfdk`) + `qtmozembed-qt5-devel` that creates a dedicated native `QWindow` for `QmlMozNativeView` (mirroring `sailfish-captiveportal`) will resolve the `EGL_BAD_ACCESS` limitation cleanly.
+- **Future path for a custom Silica UI** → **Implemented in `v0.3.0` (Section 9 below)**.
+
+### 9. `v0.2.0` → `v0.3.0`: Solving the 5-Second Flip-Close Suspension with a Native `aarch64` C++ + QML App
+- **Issue in `v0.2.0`**: Closing the Callback 8020 clamshell flip stopped audio playback after **exactly 5 seconds**, even after adding Gecko `user.js` background-throttling prefs (`dom.timeout.enable_budget_timer_throttling = false`, `media.block-autoplay-until-in-foreground = false`).
+- **Root-cause diagnosis**: Inspecting `/usr/share/sailfish-captiveportal/shared/ResourceController.qml` and `WebView.qml` revealed an upstream bug in `sailfish-captiveportal`:
+  1. `screenBlanked` triggers `delayedSuspend` (`interval: 5000`) → `webPage.suspendView()` whenever `!audioActive`.
+  2. `ResourceController.qml` checks `message === "media-decoder-info"` in `onRecvObserve`, but never calls `WebEngine.addObserver("media-decoder-info")` in `Component.onCompleted`.
+  3. `ResourceController.qml` declares `property bool mediaPlaybackActive`, but nothing in `/usr/share/sailfish-captiveportal/` ever binds or sets it.
+  4. `backgroundMediaEnabled` is never enabled anywhere in `/usr/share/sailfish-captiveportal/`.
+  Because `audioActive` stayed `false` for HTML5/MSE/EME audio, `delayedSuspend` always called `suspendView()` 5 seconds after display blanking.
+- **Resolution (`v0.3.0`)**: Built a true native **`aarch64` C++ + QML/Silica** application (`src/main.cpp`, `src/nativewindowhost.cpp`) mirroring `DeclarativeWebContainer`'s Wayland window setup (`QWindow` with `OpenGLSurface`, `BACKGROUND_VISIBLE=false`, `HAS_CHILD_WINDOWS=true`, first-frame EGL bootstrap, transparent transient `QQuickView`), combined with `Nemo.Policy` `Resource.AudioPlayback`, `WebEngine.addObserver("media-decoder-info")`, `backgroundMediaEnabled: true`, automatic `user.js` generation, and **no `suspendView()` on screen blank**. Cross-compiled for `aarch64` using `coderus/sailfishos-platform-sdk-aarch64:5.0.0.43` (`mb2`).
