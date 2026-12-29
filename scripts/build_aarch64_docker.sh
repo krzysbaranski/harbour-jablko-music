@@ -11,11 +11,11 @@ docker run --rm --privileged \
   "$SDK_IMAGE" \
   /bin/bash -lc '
     set -euo pipefail
-    TARGET=$(sb2-config -l | grep aarch64 | head -n 1)
+    TARGET="SailfishOS-5.0.0.43-aarch64"
     echo "Using Sailfish OS target: $TARGET"
-    rm -rf /tmp/build && mkdir -p /tmp/build
-    cp -a /share/. /tmp/build/
-    cd /tmp/build
+    rm -rf /home/mersdk/build && mkdir -p /home/mersdk/build
+    cp -a /share/. /home/mersdk/build/
+    cd /home/mersdk/build
     mb2 -t "$TARGET" -s rpm/harbour-applemusic.spec build
-    cp -v RPMS/harbour-applemusic-*.aarch64.rpm /share/dist/
+    sudo cp -v RPMS/harbour-applemusic-*.aarch64.rpm /share/dist/
   '

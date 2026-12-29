@@ -36,14 +36,14 @@ jobs:
             coderus/sailfishos-platform-sdk-aarch64:${{ env.SFOS_VERSION }} \
             /bin/bash -lc '
               set -euo pipefail
-              TARGET=$(sb2-config -l | grep aarch64 | head -n 1)
+              TARGET="SailfishOS-${{ env.SFOS_VERSION }}-aarch64"
               echo "Using Sailfish OS target: $TARGET"
-              rm -rf /tmp/build && mkdir -p /tmp/build
-              cp -a /share/. /tmp/build/
-              cd /tmp/build
+              rm -rf /home/mersdk/build && mkdir -p /home/mersdk/build
+              cp -a /share/. /home/mersdk/build/
+              cd /home/mersdk/build
               mb2 -t "$TARGET" -s rpm/harbour-applemusic.spec build
               ls -la RPMS/
-              cp -v RPMS/harbour-applemusic-*.aarch64.rpm /share/output/
+              sudo cp -v RPMS/harbour-applemusic-*.aarch64.rpm /share/output/
             '
 
       - name: Verify built RPM metadata and ELF architecture
